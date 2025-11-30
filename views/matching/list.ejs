@@ -1,0 +1,231 @@
+<%- include('../layout/header') %>
+
+<style>
+  /* Matching List Page with Gradient Background */
+  body {
+    /* 어두운 그라데이션 배경은 공통 CSS에서 처리 */
+    min-height: 100vh;
+  }
+
+  /* body::before는 공통 CSS의 별 레이어로 사용됨 */
+
+  .container {
+    position: relative;
+    z-index: 1;
+  }
+</style>
+
+<div class="container">
+  <div class="card mb-4">
+    <div class="card-header">
+      <h2>💕 인연 찾기</h2>
+      <p style="margin: 0.5rem 0 0 0; color: var(--text-secondary); font-size: 14px;">
+        나와 잘 맞는 상대를 찾아보세요
+      </p>
+    </div>
+    <div class="card-body">
+      <div style="display: flex; align-items: center; gap: var(--spacing-md);">
+        <span style="font-weight: 600; color: var(--text-primary);">나의 정보:</span>
+        <span style="color: var(--text-secondary);"><strong><%= currentUser.username %></strong></span>
+      </div>
+    </div>
+  </div>
+
+  <% if (matches && matches.length > 0) { %>
+    <div class="card mb-4">
+      <div class="card-header">
+        <h2>🎯 궁합 순위 (<%= matches.length %>명)</h2>
+      </div>
+      <div class="recommendations-grid">
+        <% matches.forEach((match, index) => { %>
+          <div class="recommendation-card">
+            <div class="recommendation-header">
+              <div class="rank-badge">#<%= index + 1 %></div>
+              <div class="score-display">
+                <span class="score" style="color: white;"><%= Math.round(match.matchingScore) %></span>
+                <span class="score-label">점</span>
+              </div>
+            </div>
+
+            <div class="recommendation-body">
+              <h4><%= match.username %></h4>
+              <div class="user-info">
+                <span class="age"><%= match.age %>세</span>
+                <span class="gender <%= match.gender === 'M' ? 'male' : 'female' %>">
+                  <%= match.gender === 'M' ? '남성' : '여성' %>
+                </span>
+                <span style="color: var(--text-muted); font-size: 12px;"><%= match.birthYear %>년생</span>
+              </div>
+
+              <div style="background: var(--bg-page); padding: var(--spacing-md); border-radius: var(--border-radius); margin: var(--spacing-md) 0; text-align: center;">
+                <p style="margin: 0 0 var(--spacing-xs) 0; font-size: 13px; color: var(--text-secondary);">
+                  <%= match.hasCompatibilityData ? '궁합점수' : '예상 궁합점수' %>
+                </p>
+                <p style="margin: 0; font-size: 18px; font-weight: 700; color: <%= match.compatibilityLevel.color %>;">
+                  <%= match.compatibilityLevel.label %> <%= match.compatibilityLevel.icon %>
+                </p>
+                <% if (!match.hasCompatibilityData) { %>
+                  <small style="color: var(--text-muted); font-size: 11px; display: block; margin-top: var(--spacing-xs);">* 실제 궁합 분석 결과와 다를 수 있습니다</small>
+                <% } %>
+              </div>
+
+              <% if (match.traits && match.traits.length > 0) { %>
+                <div class="traits-section">
+                  <div class="traits-list">
+                    <% match.traits.slice(0, 4).forEach(trait => { %>
+                      <span class="trait-tag" data-trait="<%= trait %>"><%= trait %></span>
+                    <% }); %>
+                    <% if (match.traits.length > 4) { %>
+                      <span class="trait-more">+<%= match.traits.length - 4 %>개</span>
+                    <% } %>
+                  </div>
+                </div>
+              <% } %>
+            </div>
+
+            <div class="recommendation-footer">
+              <a href="/matching/compatibility?user=<%= match.userId %>" class="btn btn-primary btn-sm">궁합 상세보기</a>
+              <a href="/chat/list?user=<%= match.userId %>" class="btn btn-secondary btn-sm">채팅하기</a>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+  <% } else { %>
+    <div class="empty-state">
+      <div class="empty-state-icon">💔</div>
+      <div class="empty-state-title">인연을 찾을 수 있는 상대가 없습니다</div>
+      <div class="empty-state-text">더 많은 사용자가 가입할 때까지 기다려주세요.</div>
+    </div>
+  <% } %>
+</div>
+
+<style>
+  .gender.male {
+    background-color: var(--sky-blue) !important;
+    color: white !important;
+  }
+
+  .gender.female {
+    background-color: var(--pink) !important;
+    color: white !important;
+  }
+</style>
+
+<!-- 성향 설명 스크립트 -->
+<script src="/js/traitDescriptions.js"></script>
+<script>
+  // 궁합 상세보기로 이동하는 함수 (필요시 사용)
+  function viewCompatibilityDetails(userId) {
+    window.location.href = `/matching/compatibility?user=${userId}`;
+  }
+  
+  // 성향 툴팁 초기화
+  document.addEventListener('DOMContentLoaded', function() {
+    const traitTags = document.querySelectorAll('.trait-tag[data-trait]');
+    
+    traitTags.forEach(tag => {
+      const trait = tag.getAttribute('data-trait');
+      const description = getTraitDescription(trait);
+      
+      // 툴팁 생성
+      tag.style.cursor = 'help';
+      tag.removeAttribute('title'); // 브라우저 기본 툴팁 제거
+      
+      // 마우스 오버 시 툴팁 표시
+      tag.addEventListener('mouseenter', function(e) {
+        showTraitTooltip(e.target, description);
+      });
+      
+      tag.addEventListener('mouseleave', function() {
+        hideTraitTooltip();
+      });
+    });
+  });
+  
+  // 툴팁 표시 함수
+  function showTraitTooltip(element, text) {
+    // 기존 툴팁 제거
+    const existingTooltip = document.getElementById('trait-tooltip');
+    if (existingTooltip) {
+      existingTooltip.remove();
+    }
+    
+    // 새 툴팁 생성
+    const tooltip = document.createElement('div');
+    tooltip.id = 'trait-tooltip';
+    tooltip.style.cssText = `
+      position: absolute;
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      padding: 0.75rem 1rem;
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      max-width: 350px;
+      z-index: 10000;
+      pointer-events: none;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+      line-height: 1.7;
+    `;
+    
+    // 온점(.) 기준으로 문장 분리
+    const sentences = text.split('.').filter(s => s.trim().length > 0);
+    
+    // 각 문장을 별도의 줄로 표시
+    sentences.forEach((sentence, index) => {
+      const sentenceDiv = document.createElement('div');
+      sentenceDiv.style.cssText = `
+        margin-bottom: ${index < sentences.length - 1 ? '0.5rem' : '0'};
+        padding-left: 0.5rem;
+        position: relative;
+      `;
+      sentenceDiv.textContent = sentence.trim() + (index < sentences.length - 1 ? '.' : '');
+      
+      // 불릿 포인트 추가
+      const bullet = document.createElement('span');
+      bullet.textContent = '•';
+      bullet.style.cssText = `
+        position: absolute;
+        left: -0.25rem;
+        color: rgba(255, 255, 255, 0.7);
+        font-weight: bold;
+      `;
+      sentenceDiv.insertBefore(bullet, sentenceDiv.firstChild);
+      
+      tooltip.appendChild(sentenceDiv);
+    });
+    
+    document.body.appendChild(tooltip);
+    
+    // 위치 계산 (툴팁이 DOM에 추가된 후에 크기 계산)
+    setTimeout(() => {
+      const rect = element.getBoundingClientRect();
+      const tooltipRect = tooltip.getBoundingClientRect();
+      const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+      const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
+      
+      let top = rect.bottom + scrollTop + 10;
+      let left = rect.left + scrollLeft + (rect.width / 2) - (tooltipRect.width / 2);
+      
+      // 화면 밖으로 나가지 않도록 조정
+      if (left < 10) left = 10;
+      if (left + tooltipRect.width > window.innerWidth - 10) {
+        left = window.innerWidth - tooltipRect.width - 10;
+      }
+      
+      tooltip.style.top = top + 'px';
+      tooltip.style.left = left + 'px';
+    }, 0);
+  }
+  
+  // 툴팁 숨기기 함수
+  function hideTraitTooltip() {
+    const tooltip = document.getElementById('trait-tooltip');
+    if (tooltip) {
+      tooltip.remove();
+    }
+  }
+</script>
+
+<%- include('../layout/footer') %>
+
